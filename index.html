@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>बँक फॉलो-अप ॲप</title>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <style>
         body { font-family: sans-serif; margin: 20px; background-color: #f4f6f9; }
         .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
@@ -56,12 +59,27 @@
 </div>
 
 <script>
+    // इथे तुमच्या Firebase प्रोजेक्टची माहिती टाका (जी Firebase ने दिली आहे)
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyDP0VdoGiTsNpsXTK4y8PppW5BwDSMIXRU",
+  authDomain: "bank-followup-app.firebaseapp.com",
+  projectId: "bank-followup-app",
+  storageBucket: "bank-followup-app.firebasestorage.app",
+  messagingSenderId: "56168196873",
+  appId: "1:56168196873:web:71716e8c39579e14da41d8",
+  measurementId: "G-GDHD6M2V4C"
+};
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
     let currentTab = 'group';
 
     function addFollowUp() {
-        const staff = document.getElementById('staffName').value;
-        const customer = document.getElementById('customerName').value;
-        const details = document.getElementById('details').value;
+        const staff = document.getElementById('staffName').value.trim();
+        const customer = document.getElementById('customerName').value.trim();
+        const details = document.getElementById('details').value.trim();
         const visibility = document.getElementById('visibility').value;
 
         if(!staff || !customer || !details) {
@@ -69,22 +87,21 @@
             return;
         }
 
-        const item = {
-            id: Date.now(),
-            staff,
-            customer,
-            details,
-            visibility,
-            time: new Date().toLocaleString()
-        };
-
-        let data = JSON.parse(localStorage.getItem('bankFollowUps') || '[]');
-        data.push(item);
-        localStorage.setItem('bankFollowUps', JSON.stringify(data));
-
-        document.getElementById('customerName').value = '';
-        document.getElementById('details').value = '';
-        renderList();
+        db.collection("followups").add({
+            staff: staff,
+            customer: customer,
+            details: details,
+            visibility: visibility,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        })
+        .then(() => {
+            document.getElementById('customerName').value = '';
+            document.getElementById('details').value = '';
+            alert('फॉलो-अप सेव्ह झाला!');
+        })
+        .catch((error) => {
+            console.error("Error adding document: ", error);
+        });
     }
 
     function switchTab(tab) {
@@ -96,27 +113,39 @@
 
     function renderList() {
         const listDiv = document.getElementById('followUpList');
-        listDiv.innerHTML = '';
-        const data = JSON.parse(localStorage.getItem('bankFollowUps') || '[]');
+        const staffFilter = document.getElementById('staffName').value.trim();
         
-        const filtered = data.filter(item => {
-            if(currentTab === 'group') return item.visibility === 'group';
-            if(currentTab === 'private') return item.visibility === 'private' && item.staff.includes(document.getElementById('staffName').value);
-        });
+        let query = db.collection("followups").orderBy("timestamp", "desc");
 
-        filtered.reverse().forEach(item => {
-            const div = document.createElement('div');
-            div.className = `item ${item.visibility}`;
-            div.innerHTML = `
-                <strong>${item.customer}</strong>
-                <p>${item.details}</p>
-                <small>टाकणारे: ${item.staff} | वेळ: ${item.time}</small>
-            `;
-            listDiv.appendChild(div);
+        if (currentTab === 'group') {
+            query = query.where("visibility", "==", "group");
+        } else if (currentTab === 'private') {
+            query = query.where("visibility", "==", "private");
+        }
+
+        query.onSnapshot((snapshot) => {
+            listDiv.innerHTML = '';
+            snapshot.forEach((doc) => {
+                const item = doc.data();
+                if (currentTab === 'private' && item.staff !== staffFilter) {
+                    return; // प्रायव्हेट टॅबमध्ये फक्त स्वतःचे मेसेज दिसतील
+                }
+                const div = document.createElement('div');
+                div.className = `item ${item.visibility}`;
+                div.innerHTML = `
+                    <strong>${item.customer}</strong>
+                    <p>${item.details}</p>
+                    <small>टाकणारे: ${item.staff}</small>
+                `;
+                listDiv.appendChild(div);
+            });
         });
     }
 
-    window.onload = renderList;
+    // आपोआप लिस्ट अपडेट करण्यासाठी
+    db.collection("followups").onSnapshot(() => {
+        renderList();
+    });
 </script>
 
 </body>
