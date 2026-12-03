@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>बँक फॉलो-अप ॲप</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f6f9; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select, textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        button:hover { background-color: #218838; }
+        .tabs { display: flex; margin-top: 20px; }
+        .tab { flex: 1; padding: 10px; text-align: center; background: #ddd; cursor: pointer; font-weight: bold; }
+        .tab.active { background: #007bff; color: white; }
+        .list { margin-top: 20px; }
+        .item { background: #fff; border-left: 5px solid #007bff; padding: 10px; margin-bottom: 10px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .item.private { border-left-color: #ffc107; }
+        .item small { color: #666; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>बँक फॉलो-अप सिस्टीम</h2>
+    <div class="form-group">
+        <label for="staffName">स्टाफचे नाव/कोड:</label>
+        <input type="text" id="staffName" placeholder="उदा. राहुल (EMP001)">
+    </div>
+    <div class="form-group">
+        <label for="customerName">ग्राहकाचे नाव:</label>
+        <input type="text" id="customerName" placeholder="ग्राहकाचे नाव टाका">
+    </div>
+    <div class="form-group">
+        <label for="details">फॉलो-अप तपशील:</label>
+        <textarea id="details" rows="3" placeholder="काय बाकी आहे ते लिहा..."></textarea>
+    </div>
+    <div class="form-group">
+        <label for="visibility">कोणाला दिसावे?</label>
+        <select id="visibility">
+            <option value="group">सर्व स्टाफ (Group)</option>
+            <option value="private">फक्त मला (Private)</option>
+        </select>
+    </div>
+    <button onclick="addFollowUp()">सेव्ह करा</button>
+
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('group')">ग्रुप फॉलो-अप्स</div>
+        <div class="tab" onclick="switchTab('private')">माझे प्रायव्हेट फॉलो-अप्स</div>
+    </div>
+
+    <div id="followUpList" class="list"></div>
+</div>
+
+<script>
+    let currentTab = 'group';
+
+    function addFollowUp() {
+        const staff = document.getElementById('staffName').value;
+        const customer = document.getElementById('customerName').value;
+        const details = document.getElementById('details').value;
+        const visibility = document.getElementById('visibility').value;
+
+        if(!staff || !customer || !details) {
+            alert('कृपया सर्व माहिती भरा.');
+            return;
+        }
+
+        const item = {
+            id: Date.now(),
+            staff,
+            customer,
+            details,
+            visibility,
+            time: new Date().toLocaleString()
+        };
+
+        let data = JSON.parse(localStorage.getItem('bankFollowUps') || '[]');
+        data.push(item);
+        localStorage.setItem('bankFollowUps', JSON.stringify(data));
+
+        document.getElementById('customerName').value = '';
+        document.getElementById('details').value = '';
+        renderList();
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        renderList();
+    }
+
+    function renderList() {
+        const listDiv = document.getElementById('followUpList');
+        listDiv.innerHTML = '';
+        const data = JSON.parse(localStorage.getItem('bankFollowUps') || '[]');
+        
+        const filtered = data.filter(item => {
+            if(currentTab === 'group') return item.visibility === 'group';
+            if(currentTab === 'private') return item.visibility === 'private' && item.staff.includes(document.getElementById('staffName').value);
+        });
+
+        filtered.reverse().forEach(item => {
+            const div = document.createElement('div');
+            div.className = `item ${item.visibility}`;
+            div.innerHTML = `
+                <strong>${item.customer}</strong>
+                <p>${item.details}</p>
+                <small>टाकणारे: ${item.staff} | वेळ: ${item.time}</small>
+            `;
+            listDiv.appendChild(div);
+        });
+    }
+
+    window.onload = renderList;
+</script>
+
+</body>
+</html>
